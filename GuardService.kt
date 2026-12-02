@@ -105,7 +105,6 @@ class GuardService : Service() {
         if (cover != null) return
         val sp = getSharedPreferences("ks", MODE_PRIVATE); val k = "d_" + SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())
         sp.edit().putInt("total", sp.getInt("total", 0) + 1).putInt(k, sp.getInt(k, 0) + 1).apply()
-        Cloud.push(this)
         val t = TextView(this).apply {
             setBackgroundColor(Color.BLACK); setTextColor(Color.WHITE); textSize = 22f
             gravity = Gravity.CENTER; text = "🚫 Blocked by W3Y"

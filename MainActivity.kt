@@ -17,16 +17,6 @@ import androidx.core.content.ContextCompat
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
-import androidx.credentials.CredentialManager
-import androidx.credentials.CredentialManagerCallback
-import androidx.credentials.CustomCredential
-import androidx.credentials.GetCredentialRequest
-import androidx.credentials.GetCredentialResponse
-import androidx.credentials.exceptions.GetCredentialException
-import com.google.android.libraries.identity.googleid.GetGoogleIdOption
-import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
-import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.auth.GoogleAuthProvider
 
 class MainActivity : Activity() {
     private val prefs by lazy { getSharedPreferences("ks", MODE_PRIVATE) }
@@ -39,8 +29,6 @@ class MainActivity : Activity() {
     private lateinit var next: TextView
     private lateinit var prog: BarView
     private lateinit var week: WeekView
-    private lateinit var acctText: TextView
-    private lateinit var acctBtn: Button
     private val teal = 0xFF2EC4B6.toInt()
     private val navy = 0xFF0B1F3A.toInt()
     private val card = 0xFF12305A.toInt()
@@ -73,12 +61,6 @@ class MainActivity : Activity() {
         col.addView(toggle, lp(dp(190), dp(190)).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(36) })
         status = txt("", 15f, grey).apply { gravity = Gravity.CENTER; setPadding(0, dp(16), 0, dp(24)) }
         col.addView(status)
-        val ac = box(); acctText = txt("", 14f, Color.WHITE); ac.addView(acctText)
-        acctBtn = Button(this).apply {
-            isAllCaps = false; background = round(teal, 12); setTextColor(navy)
-            setOnClickListener { if (FirebaseAuth.getInstance().currentUser == null) signIn() else signOut() }
-        }
-        ac.addView(acctBtn, lp(-1, dp(48)).apply { topMargin = dp(12) }); col.addView(ac, lp(-1, -2).apply { bottomMargin = dp(12) })
 
         val row = LinearLayout(this)
         val a = box(); today = txt("0", 34f, Color.WHITE, true); a.addView(today); a.addView(txt("Blocked today", 13f, grey))
@@ -100,9 +82,6 @@ class MainActivity : Activity() {
 
     private fun refresh() {
         val on = prefs.getBoolean("on", false)
-        val u = FirebaseAuth.getInstance().currentUser
-        acctText.text = if (u == null) "Sign in to keep your progress, even if you uninstall W3Y." else "Signed in as ${u.email}\nYour progress is saved to your account."
-        acctBtn.text = if (u == null) "Sign in with Google" else "Sign out"
         toggle.text = if (on) "STOP" else "START"
         toggle.setTextColor(if (on) navy else Color.WHITE)
         toggle.background = GradientDrawable().apply {
@@ -126,7 +105,7 @@ class MainActivity : Activity() {
     }
 
     private val tick = object : Runnable { override fun run() { refresh(); ui.postDelayed(this, 1000) } }
-    override fun onResume() { super.onResume(); ui.post(tick); if (FirebaseAuth.getInstance().currentUser != null) Cloud.merge(this) {} }
+    override fun onResume() { super.onResume(); ui.post(tick) }
     override fun onPause() { super.onPause(); ui.removeCallbacksAndMessages(null) }
 
     private fun onToggle() {
@@ -151,27 +130,6 @@ class MainActivity : Activity() {
             prefs.edit().putBoolean("on", true).apply(); refresh()
         }
     }
-
-    private fun signIn() {
-        val opt = GetGoogleIdOption.Builder().setFilterByAuthorizedAccounts(false)
-            .setServerClientId(getString(R.string.default_web_client_id)).build()
-        val req = GetCredentialRequest.Builder().addCredentialOption(opt).build()
-        CredentialManager.create(this).getCredentialAsync(this, req, null, ContextCompat.getMainExecutor(this),
-            object : CredentialManagerCallback<GetCredentialResponse, GetCredentialException> {
-                override fun onResult(result: GetCredentialResponse) {
-                    val c = result.credential
-                    if (c is CustomCredential && c.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
-                        val t = GoogleIdTokenCredential.createFrom(c.data)
-                        FirebaseAuth.getInstance().signInWithCredential(GoogleAuthProvider.getCredential(t.idToken, null))
-                            .addOnSuccessListener { Cloud.merge(this@MainActivity) { refresh() }; refresh() }
-                            .addOnFailureListener { status.text = "Sign-in failed. Check the Firebase setup." }
-                    }
-                }
-                override fun onError(e: GetCredentialException) { status.text = "Sign-in cancelled or failed." }
-            })
-    }
-
-    private fun signOut() { FirebaseAuth.getInstance().signOut(); refresh() }
 
     private inner class BarView(c: Context) : View(c) {
         var frac = 0f; private val p = Paint(Paint.ANTI_ALIAS_FLAG)
