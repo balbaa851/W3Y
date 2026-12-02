@@ -2,11 +2,12 @@ set -e
 # 1) get the detection model (skipped if you added your own nsfw.tflite)
 if [ ! -f nsfw.tflite ]; then
   for url in \
+    "https://github.com/jenishgathiyawala/nsfw-api/raw/HEAD/nsfw.tflite" \
     "https://download.fr71.com/open/nsfw.tflite" \
     "https://github.com/devzwy/open_nsfw_android/raw/dev/app/src/main/assets/nsfw.tflite"
   do
     echo "Trying $url"
-    curl -fL --retry 2 -o nsfw.tflite "$url" && [ "$(wc -c < nsfw.tflite)" -gt 1000000 ] && break
+    curl -fL --retry 2 -o nsfw.tflite "$url" && [ "$(wc -c < nsfw.tflite)" -gt 1000000 ] && break || echo "failed: $url"
     rm -f nsfw.tflite
   done
 fi
